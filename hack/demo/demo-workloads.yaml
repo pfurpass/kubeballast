@@ -1,0 +1,172 @@
+# Deliberately mis-sized demo workloads, one per KubeBallast category.
+# CPU figures were measured with `docker stats` (busybox:1.37, 1 core):
+#   light loop (20000 iterations, sleep 0.5) ~ 38m
+#   cache loop (10000 iterations, sleep 0.5) ~ 20m, holds 128Mi in tmpfs
+#   burn loop  (`while :; do :; done`)       = whatever the CPU limit allows
+#
+# Expected verdicts:
+#   demo-shop/frontend            HeavyBallast      ~38m of 400m requested, ~1Mi of 512Mi
+#   demo-shop/legacy-api          DeadWeight        pause container, ~0m CPU
+#   demo-shop/session-cache       HeavyBallast      128Mi of 2Gi requested
+#   demo-batch/report-cruncher    UnderProvisioned  pinned at 200m limit, 100m requested
+#   demo-batch/besteffort-worker  NoRequests        no resources block at all
+#   demo-batch/debug-toolbox      DeadWeight        forgotten standalone pod
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-shop
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-batch
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: demo-shop
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: frontend }
+  template:
+    metadata:
+      labels: { app: frontend }
+    spec:
+      containers:
+        - name: web
+          image: busybox:1.37
+          command: ["sh", "-c", "while :; do n=0; while [ $n -lt 20000 ]; do n=$((n+1)); done; sleep 0.5; done"]
+          resources:
+            requests: { cpu: 400m, memory: 512Mi }
+            limits:   { cpu: 800m, memory: 1Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-api
+  namespace: demo-shop
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: legacy-api }
+  template:
+    metadata:
+      labels: { app: legacy-api }
+    spec:
+      containers:
+        - name: api
+          image: registry.k8s.io/pause:3.10
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: session-cache
+  namespace: demo-shop
+spec:
+  clusterIP: None
+  selector: { app: session-cache }
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: session-cache
+  namespace: demo-shop
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+spec:
+  serviceName: session-cache
+  replicas: 1
+  selector:
+    matchLabels: { app: session-cache }
+  template:
+    metadata:
+      labels: { app: session-cache }
+    spec:
+      containers:
+        - name: cache
+          image: busybox:1.37
+          # Writing to a memory-backed emptyDir is charged to the container's
+          # memory cgroup, so metrics-server reports ~130Mi working set.
+          command: ["sh", "-c", "head -c 128m /dev/zero > /cache/blob; while :; do n=0; while [ $n -lt 10000 ]; do n=$((n+1)); done; sleep 0.5; done"]
+          resources:
+            requests: { cpu: 100m, memory: 2Gi }
+            limits:   { cpu: 200m, memory: 2Gi }
+          volumeMounts:
+            - { name: cache, mountPath: /cache }
+      volumes:
+        - name: cache
+          emptyDir: { medium: Memory, sizeLimit: 256Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-cruncher
+  namespace: demo-batch
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: report-cruncher }
+  template:
+    metadata:
+      labels: { app: report-cruncher }
+    spec:
+      containers:
+        - name: cruncher
+          image: busybox:1.37
+          command: ["sh", "-c", "while :; do :; done"]
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits:   { cpu: 200m, memory: 128Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: besteffort-worker
+  namespace: demo-batch
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: besteffort-worker }
+  template:
+    metadata:
+      labels: { app: besteffort-worker }
+    spec:
+      containers:
+        - name: worker
+          image: busybox:1.37
+          command: ["sh", "-c", "while :; do n=0; while [ $n -lt 20000 ]; do n=$((n+1)); done; sleep 0.5; done"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-toolbox
+  namespace: demo-batch
+  labels:
+    app.kubernetes.io/part-of: kubeballast-demo
+spec:
+  containers:
+    - name: toolbox
+      image: busybox:1.37
+      command: ["sleep", "infinity"]
+      resources:
+        requests: { cpu: 200m, memory: 256Mi }
+        limits:   { cpu: 200m, memory: 256Mi }

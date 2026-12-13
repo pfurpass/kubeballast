@@ -1,0 +1,135 @@
+{{define "drawer"}}
+<div class="drawer-head">
+  <div class="min-w-0">
+    <h2 id="drawer-title" class="text-2xl font-semibold tracking-tight break-words" tabindex="-1">{{.W.Workload.Name}}</h2>
+    <p class="text-ink-2 text-sm mt-0.5">
+      {{kind .W.Workload.Kind}} in {{.W.Workload.Namespace}}, {{.W.Replicas}} replica{{if ne .W.Replicas 1}}s{{end}}
+    </p>
+    <div class="flex flex-wrap items-center gap-3 mt-3">
+      {{template "badge" .Cat}}
+      <p class="text-sm">
+        {{if .Negative}}Needs <strong class="font-semibold">{{.Savings}}</strong> more a month
+        {{else}}Saves <strong class="font-semibold">{{.Savings}}</strong> a month{{end}}
+      </p>
+    </div>
+  </div>
+  <form method="dialog"><button class="btn btn-quiet" aria-label="Close details">Close</button></form>
+</div>
+
+<div class="drawer-content">
+  {{range .Containers}}
+  <section class="ctr" aria-labelledby="ctr-{{.C.Key.Container}}">
+    <div class="flex flex-wrap items-center gap-3">
+      <h3 id="ctr-{{.C.Key.Container}}" class="text-lg font-semibold font-mono">{{.C.Key.Container}}</h3>
+      {{template "badge" .Cat}}
+    </div>
+    <p class="mt-2 max-w-[70ch] text-[15px] leading-relaxed">{{if .Rec}}{{.Rec.Reason}}{{else}}{{.Cat.Hint}}{{end}}</p>
+
+    <table class="stats mt-4">
+      <caption class="sr-only">Usage per replica over the last {{hours .C.Stats.Window}}</caption>
+      <thead><tr><th scope="col"><span class="sr-only">Resource</span></th><th scope="col">Average</th><th scope="col">P95</th><th scope="col">Peak</th><th scope="col">Request</th><th scope="col">Recommended</th></tr></thead>
+      <tbody>
+        {{range .Stats}}
+        <tr><th scope="row">{{.Label}}</th><td>{{.Avg}}</td><td>{{.P95}}</td><td>{{.Peak}}</td><td>{{.Request}}</td><td class="font-semibold">{{.Recommended}}</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+    <p class="text-xs text-ink-2 mt-2">Per replica, {{.C.Stats.Samples}} samples over {{hours .C.Stats.Window}}. Peaks between two scans are not seen; the margin of {{$.Margin}} covers them.</p>
+
+    {{with .Rec}}
+    <div class="yaml-pair mt-5">
+      <figure>
+        <figcaption class="code-caption">Current</figcaption>
+        <pre class="code"><code>{{.CurrentYAML}}</code></pre>
+      </figure>
+      <figure>
+        <figcaption class="code-caption">
+          Recommended
+          <button type="button" class="btn btn-small" data-copy="{{.RecommendedYAML}}">Copy YAML</button>
+        </figcaption>
+        <pre class="code code-rec"><code>{{.RecommendedYAML}}</code></pre>
+      </figure>
+    </div>
+
+    {{if .ScaleDown}}
+    <div class="mt-5">
+      <div class="code-caption">
+        <span>Remove the reservation entirely</span>
+        <button type="button" class="btn btn-small" data-copy="{{.ScaleDown}}">Copy command</button>
+      </div>
+      <pre class="code"><code>{{.ScaleDown}}</code></pre>
+    </div>
+    {{end}}
+
+    {{if .Patch}}
+    <div class="mt-5">
+      <div class="code-caption">
+        <span>Patch the running workload</span>
+        <button type="button" class="btn btn-small" data-copy="{{.Patch}}">Copy command</button>
+      </div>
+      <pre class="code code-wrap"><code>{{.Patch}}</code></pre>
+      <p class="text-xs text-ink-2 mt-2">Restarts the pods with the new values. If Helm, Argo CD or Flux manage this workload, put the YAML into its manifest instead, or the next sync reverts the patch.</p>
+    </div>
+    {{else}}
+    <p class="text-xs text-ink-2 mt-4">This kind cannot be patched in place. Update its manifest with the YAML above.</p>
+    {{end}}
+    {{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}
+
+
+{{define "drawer-missing"}}
+<div class="drawer-head">
+  <h2 id="drawer-title" class="text-xl font-semibold" tabindex="-1">Workload not found</h2>
+  <form method="dialog"><button class="btn btn-quiet">Close</button></form>
+</div>
+<div class="drawer-content">
+  <p><code class="font-mono">{{.}}</code> is no longer in the latest analysis. It may have been deleted or scaled to zero since the table was loaded.</p>
+</div>
+{{end}}
+
+
+{{define "icons"}}
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <defs>
+    <!-- Mark: a hull on a waterline -->
+    <symbol id="mark" viewBox="0 0 24 24">
+      <path d="M3 13h18l-2.5 6h-13z" fill="var(--kb-used)"/>
+      <path d="M2 10.5h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <rect x="9" y="5" width="6" height="4" rx="1" fill="var(--kb-ballast)"/>
+    </symbol>
+    <!-- Dead weight: octagon with a cross -->
+    <symbol id="icon-dead" viewBox="0 0 16 16">
+      <path d="M5.2 1h5.6L15 5.2v5.6L10.8 15H5.2L1 10.8V5.2z" fill="currentColor"/>
+      <path d="M5.5 5.5l5 5m0-5l-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <!-- Heavy ballast: weight -->
+    <symbol id="icon-ballast" viewBox="0 0 16 16">
+      <circle cx="8" cy="3.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M4.2 6h7.6l2.2 9H2z" fill="currentColor"/>
+    </symbol>
+    <!-- Under-provisioned: triangle with exclamation -->
+    <symbol id="icon-under" viewBox="0 0 16 16">
+      <path d="M8 1.2l7.2 13.3H.8z" fill="currentColor"/>
+      <path d="M8 6v4" stroke="#0b0b0b" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="8" cy="12.3" r="1" fill="#0b0b0b"/>
+    </symbol>
+    <!-- No requests: dashed circle -->
+    <symbol id="icon-none" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.4"/>
+    </symbol>
+    <!-- Right-sized: check -->
+    <symbol id="icon-ok" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="7" fill="currentColor"/>
+      <path d="M4.8 8.2l2.2 2.2 4.2-4.6" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- Collecting data: clock -->
+    <symbol id="icon-wait" viewBox="0 0 16 16">
+      <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M8 4.5V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+{{end}}

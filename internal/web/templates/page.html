@@ -1,0 +1,244 @@
+{{define "page"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KubeBallast</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13"></script>
+  <style type="text/tailwindcss">
+    @theme inline {
+      --color-page: var(--kb-page);
+      --color-surface: var(--kb-surface);
+      --color-ink: var(--kb-ink);
+      --color-ink-2: var(--kb-ink-2);
+      --color-line: var(--kb-line);
+      --color-accent: var(--kb-accent);
+      --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+      --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="bg-page text-ink font-sans antialiased">
+  <a href="#workload-list" class="skip-link">Skip to workloads</a>
+
+  <header class="border-b border-line">
+    <div class="mx-auto max-w-6xl px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <p class="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <svg class="size-6" viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg>
+        KubeBallast
+      </p>
+      {{if .R.Mock}}<p class="pill">Mock data</p>{{end}}
+      <p class="ml-auto text-sm text-ink-2">
+        Last scan at <time datetime="{{.R.LastScanAt.Format "2006-01-02T15:04:05Z07:00"}}">{{clock .R.LastScanAt}}</time>,
+        based on {{hours .R.DataWindow}} of history
+      </p>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-5 pb-16">
+    {{range .R.ScanErrors}}
+    <div class="notice notice-critical mt-6" role="alert">
+      <svg class="size-5 shrink-0" aria-hidden="true"><use href="#icon-dead"/></svg>
+      <p><strong class="font-semibold">The last scan was incomplete.</strong> {{.}}</p>
+    </div>
+    {{end}}
+    {{if .Collecting}}
+    <div class="notice mt-6" role="status">
+      <svg class="size-5 shrink-0" aria-hidden="true"><use href="#icon-wait"/></svg>
+      <p>Collecting samples. Verdicts appear after {{.R.Thresholds.MinSamples}} scans; until then every workload shows as “Collecting data”.</p>
+    </div>
+    {{end}}
+
+    {{template "summary" .}}
+
+    <section aria-labelledby="workloads-heading" class="mt-12">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="workloads-heading" class="text-xl font-semibold tracking-tight">Workloads</h2>
+          <p class="text-sm text-ink-2">Sorted by monthly savings. Open a workload to see its recommended resources.</p>
+        </div>
+      </div>
+
+      <form id="filters" class="filters mt-4" action="/" method="get"
+            hx-get="/" hx-target="#workloads" hx-swap="outerHTML" hx-push-url="true"
+            hx-trigger="change, input changed delay:300ms from:#q, submit">
+        <label class="field">
+          <span class="field-label">Namespace</span>
+          <select name="ns" class="input">
+            <option value="">All namespaces</option>
+            {{range .Namespaces}}<option value="{{.}}" {{if eq . $.F.NS}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+        <label class="field grow">
+          <span class="field-label">Search</span>
+          <input id="q" name="q" type="search" value="{{.F.Q}}" placeholder="Workload or namespace" class="input" autocomplete="off">
+        </label>
+        {{template "chips" .}}
+        <noscript><button class="btn" type="submit">Apply filters</button></noscript>
+      </form>
+
+      {{template "workloads" .}}
+    </section>
+  </main>
+
+  <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
+    <div id="drawer-body"></div>
+  </dialog>
+
+  {{template "icons"}}
+</body>
+</html>
+{{end}}
+
+
+{{define "summary"}}
+<section id="summary" class="hero" aria-label="Savings overview"
+         hx-get="/ui/summary" hx-trigger="every 60s" hx-swap="outerHTML">
+  <div class="hero-savings">
+    <h1 class="text-ink-2 text-base font-medium">Could be released each month</h1>
+    <p class="hero-figure">{{.Hero.Savings}}</p>
+    <p class="text-ink-2 max-w-[42ch]">
+      {{- if or .Hero.Resize .Hero.Remove -}}
+        By right-sizing {{.Hero.Resize}} workload{{if ne .Hero.Resize 1}}s{{end}} with heavy ballast
+        and removing {{.Hero.Remove}} idle one{{if ne .Hero.Remove 1}}s{{end}}.
+      {{- else -}}
+        Nothing to release right now.
+      {{- end}}
+      The cluster currently reserves {{.Hero.Current}} a month.
+    </p>
+    {{if .Hero.HasExtra}}
+    <p class="notice notice-warning mt-4 text-sm">
+      <svg class="size-4 shrink-0 mt-0.5" aria-hidden="true"><use href="#icon-under"/></svg>
+      <span>Under-provisioned workloads need {{.Hero.Extra}} more a month, so the net change is {{.Hero.Net}}.</span>
+    </p>
+    {{end}}
+  </div>
+
+  <div class="hero-lines">
+    {{template "loadline" .Hero.CPU}}
+    {{template "loadline" .Hero.Memory}}
+    <ul class="legend" aria-label="Legend">
+      <li><span class="swatch seg-used"></span>Used on average</li>
+      <li><span class="swatch seg-head"></span>Headroom up to peak + {{percent .R.Thresholds.SafetyMargin}}</li>
+      <li><span class="swatch seg-ballast"></span>Ballast</li>
+    </ul>
+  </div>
+</section>
+{{end}}
+
+
+{{define "loadline"}}
+<div class="loadline">
+  <div class="flex items-baseline justify-between gap-4">
+    <h2 class="font-semibold">{{.Label}}</h2>
+    <p class="text-sm text-ink-2">{{.Requested}} requested</p>
+  </div>
+  {{if .Empty}}
+  <p class="text-sm text-ink-2 mt-2">No {{lower .Label}} requests in the analyzed workloads.</p>
+  {{else}}
+  <div class="segbar" role="img"
+       aria-label="{{.Label}}: {{.Used}} used on average, {{.Ballast}} ballast, of {{.Requested}} requested">
+    {{if gt .UsedPct 0.0}}<span class="seg seg-used" style="width: {{pctw .UsedPct}}" title="Used on average: {{.Used}} ({{.UsedShare}})">{{if wide .UsedPct}}{{.UsedShare}}{{end}}</span>{{end}}
+    {{if gt .HeadPct 0.0}}<span class="seg seg-head" style="width: {{pctw .HeadPct}}" title="Headroom up to the recommended request"></span>{{end}}
+    {{if gt .BallPct 0.0}}<span class="seg seg-ballast" style="width: {{pctw .BallPct}}" title="Ballast: {{.Ballast}} ({{.BallastShare}})">{{if wide .BallPct}}{{.BallastShare}}{{end}}</span>{{end}}
+  </div>
+  <p class="text-sm text-ink-2 mt-2">
+    <span class="text-ink font-semibold">{{.UsedShare}}</span> in use on average,
+    <span class="text-ink font-semibold">{{.Ballast}}</span> reserved without need
+  </p>
+  {{end}}
+</div>
+{{end}}
+
+
+{{define "chips"}}
+<fieldset id="chips" class="chips" {{if .Partial}}hx-swap-oob="true"{{end}}>
+  <legend class="field-label">Verdict</legend>
+  {{range .Chips}}
+  <label class="chip">
+    <input type="radio" name="cat" value="{{.Value}}" id="cat-{{if .Value}}{{.Value}}{{else}}all{{end}}" {{if .Selected}}checked{{end}}>
+    <span>{{.Label}} <span class="chip-count">{{.Count}}</span></span>
+  </label>
+  {{end}}
+</fieldset>
+{{end}}
+
+
+{{define "workloads"}}
+<div id="workloads" class="panel mt-4" hx-get="/" hx-include="#filters" hx-trigger="every 60s" hx-swap="outerHTML">
+  {{if .Partial}}{{template "chips" .}}{{end}}
+  {{if .Rows}}
+  <table id="workload-list" class="wl-table">
+    <caption class="sr-only">Workloads sorted by monthly savings</caption>
+    <thead>
+      <tr>
+        <th scope="col">Workload</th>
+        <th scope="col" class="col-verdict">Verdict</th>
+        <th scope="col" class="col-meter">CPU, average of requested</th>
+        <th scope="col" class="col-meter">Memory, average of requested</th>
+        <th scope="col" class="text-right">Savings a month</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Rows}}
+      <tr>
+        <th scope="row">
+          <button type="button" class="wl-open"
+                  hx-get="/ui/workload?key={{.Key}}" hx-target="#drawer-body" hx-swap="innerHTML">
+            {{.W.Workload.Name}}
+          </button>
+          <span class="block text-sm text-ink-2 font-normal">
+            {{kind .W.Workload.Kind}} in {{.W.Workload.Namespace}}, {{.W.Replicas}} replica{{if ne .W.Replicas 1}}s{{end}}{{if not .W.Active}}, between runs{{end}}
+          </span>
+          <span class="badge-inline">{{template "badge" .Cat}}</span>
+        </th>
+        <td class="col-verdict">{{template "badge" .Cat}}</td>
+        <td class="col-meter">{{template "meter" .CPU}}</td>
+        <td class="col-meter">{{template "meter" .Mem}}</td>
+        <td class="text-right tabular-nums whitespace-nowrap {{if .Zero}}text-ink-2{{end}}">
+          {{.Savings}}{{if .Negative}}<span class="block text-xs text-ink-2">extra cost</span>{{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <div class="empty">
+    {{if .F.Active}}
+    <p class="font-semibold">No workloads match these filters.</p>
+    <p class="text-ink-2 text-sm mt-1">Try another namespace or verdict.</p>
+    <a class="btn mt-4" href="/">Clear filters</a>
+    {{else}}
+    <p class="font-semibold">No workloads found yet.</p>
+    <p class="text-ink-2 text-sm mt-1">The first scan runs at startup. Namespaces listed in KUBEBALLAST_EXCLUDE_NAMESPACES are skipped.</p>
+    {{end}}
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+
+{{define "meter"}}
+<div class="meter-cell" title="{{.Title}}">
+  <div class="meter" aria-hidden="true">
+    {{if .HasRequest}}<span class="meter-track" style="width: {{pctw .ReqPct}}"></span>{{end}}
+    <span class="meter-fill" style="width: {{pctw .AvgPct}}"></span>
+    {{if .RecChanged}}<span class="meter-rec" style="left: {{pctw .RecPct}}"></span>{{end}}
+  </div>
+  <p class="text-sm tabular-nums mt-1.5">{{.Text}}{{if .RecChanged}} <span class="text-ink-2">→ {{.RecChanged}}</span>{{end}}</p>
+</div>
+{{end}}
+
+
+{{define "badge"}}
+<span class="badge tone-{{.Tone}}" title="{{.Hint}}">
+  <svg class="size-4" aria-hidden="true"><use href="#{{.Icon}}"/></svg>{{.Label}}
+</span>
+{{end}}

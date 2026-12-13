@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubeballast
+  namespace: kubeballast
+  labels:
+    app.kubernetes.io/name: kubeballast
+spec:
+  # Exactly one replica: the 24h history lives in memory, a second replica
+  # would build its own diverging history.
+  replicas: 1
+  # Recreate avoids two collectors running side by side during a rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubeballast
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubeballast
+    spec:
+      serviceAccountName: kubeballast
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kubeballast
+          image: ghcr.io/pfurpass/kubeballast:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: KUBEBALLAST_LISTEN_ADDR
+              value: ":8080"
+            - name: KUBEBALLAST_SCRAPE_INTERVAL
+              value: "60s"
+            - name: KUBEBALLAST_RETENTION
+              value: "24h"
+            - name: KUBEBALLAST_EXCLUDE_NAMESPACES
+              value: "kube-system,kube-public,kube-node-lease"
+            - name: KUBEBALLAST_PRICE_CPU_HOUR
+              value: "0.0316"
+            - name: KUBEBALLAST_PRICE_MEMORY_GIB_HOUR
+              value: "0.0042"
+            - name: KUBEBALLAST_CURRENCY
+              value: "USD"
+            # Let the Go GC respect the container's memory limit.
+            - name: GOMEMLIMIT
+              valueFrom:
+                resourceFieldRef:
+                  resource: limits.memory
+          # Eat your own dog food: ~1440 samples x containers fit easily here.
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
