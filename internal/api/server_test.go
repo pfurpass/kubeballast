@@ -132,8 +132,19 @@ func TestDashboard(t *testing.T) {
 	if !strings.Contains(get(t, h, "/ui/workload?key=x/Pod/gone").Body.String(), "Workload not found") {
 		t.Error("missing workload message")
 	}
-	if c := get(t, h, "/static/app.css").Code; c != http.StatusOK {
-		t.Errorf("static css = %d", c)
+	for _, asset := range []string{"/static/app.css", "/static/vendor/htmx-2.0.4.min.js",
+		"/static/vendor/tailwindcss-browser-4.1.13.js", "/static/vendor/fonts/fonts.css",
+		"/static/vendor/fonts/atkinson-hyperlegible-next-latin.woff2"} {
+		if c := get(t, h, asset).Code; c != http.StatusOK {
+			t.Errorf("%s = %d", asset, c)
+		}
+	}
+	// Everything the page loads must come from the binary itself.
+	if strings.Contains(body, "https://") {
+		t.Error("page still references an external URL")
+	}
+	if csp := page.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") {
+		t.Errorf("missing CSP header: %q", csp)
 	}
 	if c := get(t, h, "/ui/summary").Code; c != http.StatusOK {
 		t.Errorf("summary partial = %d", c)

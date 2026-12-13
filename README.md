@@ -156,8 +156,9 @@ deploy/k8s/          namespace, RBAC, deployment, service (kustomize)
 hack/                kind setup and demo workloads
 ```
 
-The dashboard loads Tailwind, HTMX and its fonts from public CDNs, so the browser
-viewing it needs internet access.
+The dashboard needs no internet access: HTMX, Tailwind and the fonts are embedded
+in the binary (`internal/web/static/vendor/`, licenses in `LICENSES.md` there), and
+a Content-Security-Policy allows only same-origin resources.
 
 ## License
 

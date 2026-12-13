@@ -42,7 +42,12 @@ func (u *UI) Register(mux *http.ServeMux) {
 	static, _ := fs.Sub(staticFS, "static")
 	files := http.StripPrefix("/static/", http.FileServerFS(static))
 	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=300")
+		maxAge := "300"
+		if strings.HasPrefix(r.URL.Path, "/static/vendor/") {
+			maxAge = "86400" // third-party files change only with a new version
+		}
+		w.Header().Set("Cache-Control", "public, max-age="+maxAge)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		files.ServeHTTP(w, r)
 	}))
 	mux.HandleFunc("GET /{$}", u.index)
@@ -80,6 +85,14 @@ func (u *UI) drawer(w http.ResponseWriter, r *http.Request) {
 	u.render(w, "drawer-missing", key)
 }
 
+// contentSecurityPolicy allows only same-origin resources: every script,
+// stylesheet and font is embedded in the binary. Inline styles stay allowed
+// for the width/position attributes of the bars and for Tailwind's runtime
+// stylesheet.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; " +
+	"style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
+	"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
 // render buffers the output so a template error never sends half a page.
 func (u *UI) render(w http.ResponseWriter, name string, data any) {
 	var buf bytes.Buffer
@@ -88,7 +101,11 @@ func (u *UI) render(w http.ResponseWriter, name string, data any) {
 		http.Error(w, "could not render page", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", contentSecurityPolicy)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
 	_, _ = buf.WriteTo(w)
 }
 
