@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KubeBallast: find what your Kubernetes cluster reserves but never uses</title>
+  <meta name="description" content="KubeBallast compares real CPU and memory use with your pods' requests, finds idle and over-provisioned workloads, and gives you right-sized YAML with the monthly savings.">
+  <meta property="og:title" content="KubeBallast">
+  <meta property="og:description" content="Find the CPU and memory your Kubernetes workloads reserve but never use.">
+  <meta property="og:image" content="https://pfurpass.github.io/kubeballast/dashboard.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h18l-2.5 6h-13z" fill="var(--used)"/><path d="M2 10.5h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="9" y="5" width="6" height="4" rx="1" fill="var(--ballast)"/></svg>
+        KubeBallast
+      </a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#start">Get started</a>
+        <a href="https://github.com/pfurpass/kubeballast">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <h1>Your cluster pays for capacity nobody uses.</h1>
+      <p class="lede">KubeBallast compares what your pods <em>use</em> with what they <em>reserve</em>, finds the idle and oversized ones, and hands you the right-sized YAML together with what it saves each month.</p>
+      <div class="actions">
+        <a class="btn" href="#start">Try it without a cluster</a>
+        <a class="btn btn-quiet" href="https://github.com/pfurpass/kubeballast">View on GitHub</a>
+      </div>
+
+      <figure class="waterline" aria-labelledby="wl-caption">
+        <div class="wl-head">
+          <span class="wl-label">CPU requested</span>
+          <span class="wl-total">11.9 vCPU</span>
+        </div>
+        <div class="wl-bar" role="img" aria-label="Of 11.9 vCPU requested, 43% is used on average, 19% is headroom up to the peak plus 20%, and 38% is ballast.">
+          <span class="seg seg-used" style="width:43%">43% used</span>
+          <span class="seg seg-head" style="width:19%"><span class="sr-only">19% headroom</span></span>
+          <span class="seg seg-ballast" style="width:38%">38% ballast</span>
+          <span class="loadline" style="left:62%" aria-hidden="true"><span>needed</span></span>
+        </div>
+        <figcaption id="wl-caption">
+          <span class="key"><span class="sw seg-used"></span>Used on average</span>
+          <span class="key"><span class="sw seg-head"></span>Headroom up to peak + 20%</span>
+          <span class="key"><span class="sw seg-ballast"></span>Ballast: reserved, never needed</span>
+          <span class="note">Example from the built-in demo cluster.</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="shot wrap" aria-label="Dashboard">
+      <img src="dashboard.png" width="1280" height="1180" loading="lazy"
+           alt="KubeBallast dashboard: $137 could be released each month, CPU and memory split into used, headroom and ballast, and a table of workloads sorted by savings.">
+    </section>
+
+    <section class="wrap split" aria-labelledby="verdicts-title">
+      <div>
+        <h2 id="verdicts-title">One clear verdict per workload</h2>
+        <p>Every container is judged on up to 24 hours of real usage. The table is sorted by what you can save, so the biggest win is always on top.</p>
+      </div>
+      <dl class="verdicts">
+        <div><dt><svg aria-hidden="true" class="tone-critical" viewBox="0 0 16 16"><path d="M5.2 1h5.6L15 5.2v5.6L10.8 15H5.2L1 10.8V5.2z" fill="currentColor"/><path d="M5.5 5.5l5 5m0-5l-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>Dead weight</dt>
+          <dd>Idle for hours. Scale it to zero or delete it, and the whole reservation goes away.</dd></div>
+        <div><dt><svg aria-hidden="true" class="tone-serious" viewBox="0 0 16 16"><circle cx="8" cy="3.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.2 6h7.6l2.2 9H2z" fill="currentColor"/></svg>Heavy ballast</dt>
+          <dd>Uses less than 30% of what it reserves. Shrink it to peak plus 20%.</dd></div>
+        <div><dt><svg aria-hidden="true" class="tone-warning" viewBox="0 0 16 16"><path d="M8 1.2l7.2 13.3H.8z" fill="currentColor"/><path d="M8 6v4" stroke="#0b0b0b" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="12.3" r="1" fill="#0b0b0b"/></svg>Under-provisioned</dt>
+          <dd>Regularly needs more than it reserves, so it gets throttled or evicted first. Shown with the extra cost, not hidden.</dd></div>
+        <div><dt><svg aria-hidden="true" class="tone-neutral" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.4"/></svg>No requests</dt>
+          <dd>Reserves nothing. You get the values it actually needs.</dd></div>
+        <div><dt><svg aria-hidden="true" class="tone-good" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Right-sized</dt>
+          <dd>Reservation matches real use. Nothing to do.</dd></div>
+      </dl>
+    </section>
+
+    <section id="how" class="wrap" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="steps">
+        <li>
+          <h3>Watch</h3>
+          <p>Every 60 seconds KubeBallast reads each pod's requests and its live usage from metrics-server. Up to 24 hours stay in memory, per workload, so rollouts don't reset the history.</p>
+        </li>
+        <li>
+          <h3>Compare</h3>
+          <p>Average, p95 and peak are set against the requests. Pods are grouped by their Deployment, StatefulSet, DaemonSet or CronJob.</p>
+        </li>
+        <li>
+          <h3>Recommend</h3>
+          <p>The new request is the observed peak plus 20%, rounded to readable values. Costs use your own prices per vCPU-hour and GiB-hour.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="wrap split split-media" aria-labelledby="fix-title">
+      <div>
+        <h2 id="fix-title">Copy the fix, not a report</h2>
+        <p>Open any workload to see its numbers next to the current and the recommended <code>resources</code> block. Copy the YAML into your manifest, or run the generated <code>kubectl patch</code> to try it right away.</p>
+        <p>KubeBallast never changes anything in your cluster itself.</p>
+      </div>
+      <img src="drawer.png" width="1280" height="900" loading="lazy"
+           alt="Workload details for frontend: usage statistics, current resources with 500m CPU and 512Mi memory next to the recommended 240m and 104Mi, and a kubectl patch command.">
+    </section>
+
+    <section id="start" class="wrap" aria-labelledby="start-title">
+      <h2 id="start-title">Get started</h2>
+      <div class="starts">
+        <div>
+          <h3>Without a cluster</h3>
+          <p>Demo data with 24 hours of history. Needs Go.</p>
+          <pre><code>git clone https://github.com/pfurpass/kubeballast
+cd kubeballast
+make run-mock</code></pre>
+          <p class="hint">Then open <code>http://localhost:8080</code>.</p>
+        </div>
+        <div>
+          <h3>On a local kind cluster</h3>
+          <p>Creates a cluster with metrics-server and deliberately mis-sized demo pods.</p>
+          <pre><code>make kind-up
+make kind-deploy
+kubectl --context kind-kubeballast \
+  -n kubeballast port-forward svc/kubeballast 8080:80</code></pre>
+        </div>
+        <div>
+          <h3>On your cluster</h3>
+          <p>Requires metrics-server. One replica, read-only access.</p>
+          <pre><code>kubectl apply -k deploy/k8s</code></pre>
+          <p class="hint">Images for amd64 and arm64: <code>ghcr.io/pfurpass/kubeballast</code></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap facts" aria-label="Properties">
+      <p><strong>Read-only.</strong> Only <code>get</code>, <code>list</code> and <code>watch</code> on pods, nodes and their metrics.</p>
+      <p><strong>One small binary.</strong> No database, no external services. The dashboard works without internet access.</p>
+      <p><strong>Hardened.</strong> Non-root, read-only filesystem, no capabilities, distroless image.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>KubeBallast is open source under the Apache License 2.0.</p>
+    <p><a href="https://github.com/pfurpass/kubeballast">Source on GitHub</a></p>
+  </footer>
+</body>
+</html>

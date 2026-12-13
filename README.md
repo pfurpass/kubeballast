@@ -6,6 +6,8 @@ memory usage with each container's `requests`, and tells you what to change:
 right-sized `resources` blocks, a ready-to-run `kubectl` command, and what it saves
 per month.
 
+Website: https://pfurpass.github.io/kubeballast/
+
 ![KubeBallast dashboard with monthly savings, CPU and memory split into used, headroom and ballast, and a workload table sorted by savings](docs/dashboard.png)
 
 ## What it reports
