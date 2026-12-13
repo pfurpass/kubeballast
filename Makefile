@@ -27,7 +27,8 @@ clean:
 # README screenshots and the dashboard's embedded fonts.
 site:
 	rm -rf _site && mkdir -p _site/fonts
-	cp site/* docs/*.png internal/web/static/favicon.svg _site/
+	cp -R site/. _site/
+	cp docs/*.png internal/web/static/favicon.svg _site/
 	cp internal/web/static/vendor/fonts/* _site/fonts/
 
 docker-build:

@@ -11,6 +11,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
 </head>
 <body>
   <header class="top">
@@ -29,13 +30,47 @@
 
   <main>
     <section class="hero wrap">
-      <h1>Your cluster pays for capacity nobody uses.</h1>
-      <p class="lede">KubeBallast compares what your pods <em>use</em> with what they <em>reserve</em>, finds the idle and oversized ones, and hands you the right-sized YAML together with what it saves each month.</p>
-      <div class="actions">
-        <a class="btn" href="#start">Try it without a cluster</a>
-        <a class="btn btn-quiet" href="https://github.com/pfurpass/kubeballast">View on GitHub</a>
+      <div class="hero-copy">
+        <h1>Your cluster pays for capacity nobody uses.</h1>
+        <p class="lede">KubeBallast compares what your pods <em>use</em> with what they <em>reserve</em>, finds the idle and oversized ones, and hands you the right-sized YAML together with what it saves each month.</p>
+        <div class="actions">
+          <a class="btn" href="#start">Try it without a cluster</a>
+          <a class="btn btn-quiet" href="https://github.com/pfurpass/kubeballast">View on GitHub</a>
+        </div>
       </div>
 
+      <!-- 3D stage: real screenshots in device frames, live HTML cards in front. -->
+      <div class="stage" aria-hidden="true">
+        <div class="scene">
+          <div class="window">
+            <div class="window-bar"><i></i><i></i><i></i><span>localhost:8080</span></div>
+            <img src="img/dashboard-window.png" width="2560" height="1600" alt="">
+          </div>
+          <div class="phone">
+            <img src="img/dashboard-mobile-dark.png" width="780" height="1688" alt="">
+          </div>
+          <div class="float f-savings">
+            <span class="f-label">Could be released each month</span>
+            <span class="f-value">$137</span>
+          </div>
+          <div class="float f-badge">
+            <svg viewBox="0 0 16 16" class="tone-critical"><path d="M5.2 1h5.6L15 5.2v5.6L10.8 15H5.2L1 10.8V5.2z" fill="currentColor"/><path d="M5.5 5.5l5 5m0-5l-5 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span><strong>legacy-api</strong> Dead weight</span>
+          </div>
+          <div class="float f-yaml">
+<pre><code>resources:
+  requests:
+    cpu: <b>240m</b>   <s>500m</s>
+    memory: <b>104Mi</b> <s>512Mi</s></code></pre>
+          </div>
+        </div>
+        <div class="floor"></div>
+      </div>
+    </section>
+
+    <section class="wrap" aria-labelledby="money-title">
+      <h2 id="money-title">Where the money goes</h2>
+      <p>Requests are what the scheduler reserves and what your nodes are sized for, whether a pod uses it or not. In the demo cluster, more than a third of the requested CPU is never needed.</p>
       <figure class="waterline" aria-labelledby="wl-caption">
         <div class="wl-head">
           <span class="wl-label">CPU requested</span>
@@ -57,7 +92,7 @@
     </section>
 
     <section class="shot wrap" aria-label="Dashboard">
-      <img src="dashboard.png" width="1280" height="1180" loading="lazy"
+      <img class="rise" src="dashboard.png" width="1280" height="1180" loading="lazy"
            alt="KubeBallast dashboard: $137 could be released each month, CPU and memory split into used, headroom and ballast, and a table of workloads sorted by savings.">
     </section>
 
@@ -104,7 +139,7 @@
         <p>Open any workload to see its numbers next to the current and the recommended <code>resources</code> block. Copy the YAML into your manifest, or run the generated <code>kubectl patch</code> to try it right away.</p>
         <p>KubeBallast never changes anything in your cluster itself.</p>
       </div>
-      <img src="drawer.png" width="1280" height="900" loading="lazy"
+      <img class="rise rise-side" src="drawer.png" width="1280" height="900" loading="lazy"
            alt="Workload details for frontend: usage statistics, current resources with 500m CPU and 512Mi memory next to the recommended 240m and 104Mi, and a kubectl patch command.">
     </section>
 

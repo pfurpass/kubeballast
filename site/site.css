@@ -34,6 +34,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+/* The 3D stage projects past the viewport edge; clip it without creating a
+   scroll container (unlike overflow: hidden). */
+html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
   margin: 0; background: var(--page); color: var(--ink);
@@ -65,8 +68,9 @@ nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offs
 @media (max-width: 560px) { nav a:not(:last-child) { display: none; } }
 
 /* ---- hero ---- */
-main > .hero { margin-top: 4.5rem; }
-.hero h1 { font-size: clamp(2.4rem, 6.2vw, 4.6rem); font-weight: 700; max-width: 16ch; letter-spacing: -0.03em; }
+main > .hero { margin-top: 4rem; display: grid; gap: 3rem; align-items: center; }
+@media (min-width: 1000px) { main > .hero { grid-template-columns: 5fr 7fr; gap: 2rem; margin-top: 3rem; } }
+.hero h1 { font-size: clamp(2.4rem, 5.4vw, 4.3rem); font-weight: 700; max-width: 14ch; letter-spacing: -0.03em; }
 .lede { font-size: clamp(1.1rem, 2vw, 1.3rem); color: var(--ink-2); max-width: 54ch; margin-top: 1.5rem; }
 .lede em { font-style: normal; color: var(--ink); font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
@@ -79,8 +83,99 @@ main > .hero { margin-top: 4.5rem; }
 .btn-quiet { background: transparent; color: var(--ink); border-color: var(--line); }
 .btn-quiet:hover { background: var(--surface); border-color: var(--ink-2); color: var(--ink); }
 
-/* The waterline: the one loud element on the page. */
-.waterline { margin: 4rem 0 0; }
+/* ---- 3D stage --------------------------------------------------------
+   Real screenshots in a browser window and a phone, live HTML cards in
+   front. Depth comes from translateZ inside one preserve-3d scene, so the
+   pointer parallax (site.js) moves near cards more than far ones. */
+.stage {
+  --tilt-x: 0deg; --tilt-y: 0deg;
+  position: relative; container-type: inline-size;
+  perspective: 1900px; perspective-origin: 50% 35%;
+  padding: 1.5rem 0 3.5rem;
+}
+.scene {
+  position: relative; aspect-ratio: 16 / 11.5; transform-style: preserve-3d;
+  transform: rotateX(calc(12deg + var(--tilt-x))) rotateY(calc(-20deg + var(--tilt-y))) rotateZ(2.5deg);
+  transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+}
+.window, .phone, .float { position: absolute; transform-style: preserve-3d; }
+.window {
+  left: 0; top: 4%; width: 88%; border-radius: 1.6cqw; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 2px 0 rgb(255 255 255 / .6) inset, 0 40px 80px -30px rgb(10 25 40 / .55), 0 12px 24px -12px rgb(10 25 40 / .3);
+}
+.window-bar {
+  display: flex; align-items: center; gap: .9cqw; padding: 1.1cqw 1.6cqw;
+  background: var(--page); border-bottom: 1px solid var(--line);
+}
+.window-bar i { width: 1.15cqw; height: 1.15cqw; border-radius: 50%; background: var(--line); }
+.window-bar span {
+  margin-left: 2cqw; flex: 1; max-width: 45%; padding: .3cqw 1.2cqw; border-radius: 99px;
+  background: var(--surface); font-size: clamp(8px, 1.3cqw, 12px); color: var(--ink-2);
+}
+.window img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+.phone {
+  right: 0; bottom: 0; width: 23%; padding: .7cqw; border-radius: 3.6cqw;
+  background: #0d151b; transform: translateZ(90px);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .08) inset, 0 40px 70px -24px rgb(5 15 25 / .7);
+}
+.phone img { border-radius: 3cqw; }
+
+.float {
+  display: grid; gap: .3cqw; padding: 1.4cqw 1.8cqw; border-radius: 1.4cqw;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: clamp(10px, 1.75cqw, 15px); line-height: 1.35;
+  box-shadow: 0 30px 50px -22px rgb(10 25 40 / .55), 0 6px 14px -8px rgb(10 25 40 / .3);
+  animation: bob 6s ease-in-out infinite;
+}
+.f-savings { left: -5%; top: 55%; transform: translateZ(150px); }
+.f-label { color: var(--ink-2); font-size: .85em; }
+.f-value { font-size: 4.6cqw; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.f-badge {
+  left: 44%; top: -4%; transform: translateZ(120px); animation-delay: -2s;
+  display: flex; align-items: center; gap: 1cqw; border-radius: 99px; padding: 1cqw 2cqw 1cqw 1.4cqw;
+}
+.f-badge svg { width: 2.4cqw; height: 2.4cqw; min-width: 12px; min-height: 12px; }
+.f-badge strong { font-weight: 700; margin-right: .5cqw; }
+.f-yaml { left: 34%; bottom: -9%; transform: translateZ(190px); animation-delay: -4s; padding: 0; overflow: hidden; }
+.f-yaml pre { margin: 0; border: 0; border-left: 4px solid var(--headroom); border-radius: 0; background: var(--surface); font-size: clamp(9px, 1.55cqw, 14px); padding: 1.3cqw 2cqw; }
+.f-yaml b { font-weight: 500; color: var(--ink); }
+.f-yaml s { color: var(--ink-2); opacity: .7; }
+.floor {
+  position: absolute; left: 6%; right: 10%; bottom: 0; height: 9%;
+  background: radial-gradient(closest-side, rgb(10 25 40 / .3), transparent);
+  filter: blur(8px);
+}
+@media (prefers-color-scheme: dark) { .floor { background: radial-gradient(closest-side, rgb(0 0 0 / .6), transparent); } }
+@keyframes bob { 50% { translate: 0 -1.1cqw; } }
+/* Small stages: less depth and rotation, so near cards stay on screen. */
+@container (max-width: 600px) {
+  .scene { transform: rotateX(calc(10deg + var(--tilt-x))) rotateY(calc(-12deg + var(--tilt-y))) rotateZ(2deg); }
+  .f-savings { left: 1%; top: 52%; transform: translateZ(50px); }
+  .f-badge { left: 30%; transform: translateZ(40px); }
+  .f-yaml { left: 22%; transform: translateZ(70px); }
+  .phone { transform: translateZ(30px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float { animation: none; }
+  .scene { transition: none; }
+}
+
+/* Screenshots further down stand up as they scroll into view. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise linear both; animation-timeline: view(); animation-range: entry 0% cover 38%;
+      transform-origin: 50% 100%;
+    }
+    .rise-side { animation-name: rise-side; transform-origin: 0% 50%; }
+  }
+}
+@keyframes rise { from { transform: perspective(1600px) rotateX(26deg) scale(.9); opacity: .35; } to { transform: none; opacity: 1; } }
+@keyframes rise-side { from { transform: perspective(1600px) rotateY(-24deg) translateX(40px); opacity: .35; } to { transform: none; opacity: 1; } }
+
+/* The waterline */
+.waterline { margin: 2.5rem 0 0; }
 .wl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
 .wl-label { font-weight: 600; }
 .wl-total { color: var(--ink-2); }
