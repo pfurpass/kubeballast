@@ -158,3 +158,7 @@ hack/                kind setup and demo workloads
 
 The dashboard loads Tailwind, HTMX and its fonts from public CDNs, so the browser
 viewing it needs internet access.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
